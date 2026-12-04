@@ -1,7 +1,13 @@
 # Browser test: python3 test/screen.py
 import http.server, threading, functools
 from playwright.sync_api import sync_playwright
-H = functools.partial(http.server.SimpleHTTPRequestHandler, directory='public')
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):  # same as the Cloudflare worker: join the two model parts
+        if self.path == '/vosk/model.tar.gz':
+            data = b''.join(open(f'public/vosk/model.part{i}', 'rb').read() for i in (0, 1))
+            self.send_response(200); self.send_header('Content-Type', 'application/gzip'); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
+        else: super().do_GET()
+H = functools.partial(Handler, directory='public')
 H.func.log_message = lambda *a: None
 s = http.server.ThreadingHTTPServer(('127.0.0.1', 8765), H); threading.Thread(target=s.serve_forever, daemon=True).start()
 with sync_playwright() as p:
@@ -24,7 +30,7 @@ with sync_playwright() as p:
     g.select_option('#type', 'mul'); g.select_option('#a', '10'); g.select_option('#b', '10'); g.click('#go')
     g.wait_for_selector('#num:not(:empty)', timeout=5000)
     v = b.new_page(viewport={'width': 360, 'height': 640}); v.on('pageerror', lambda e: errs.append(str(e)))
-    v.add_init_script("window.__said=0; window.webkitSpeechRecognition = class { start() { window.__mic = this; } abort() { window.__mic = null; } }; window.SpeechRecognition = window.webkitSpeechRecognition; window.say = t => window.__mic && window.__mic.onresult({ results: [[{ transcript: t }]] })")
+    v.add_init_script("window.__said=0; window.webkitSpeechRecognition = class { start() { window.__mic = this; } abort() { window.__mic = null; } }; window.SpeechRecognition = window.webkitSpeechRecognition; window.WebAssembly = undefined; window.say = t => window.__mic && window.__mic.onresult({ results: [[{ transcript: t }]] })")
     v.goto('http://127.0.0.1:8765/'); v.fill('#rounds', '2'); v.click('#optBtn'); v.select_option('#voice', '1'); v.fill('#flash', '0.2'); v.click('#options .back')
     v.select_option('#type', 'up'); v.fill('#start', '3'); v.click('#go')
     v.wait_for_selector('#num:text-is("?")', timeout=30000); assert v.evaluate('!!window.__mic')
@@ -39,4 +45,11 @@ with sync_playwright() as p:
     v.click('#reset'); v.click('#options .back'); v.click('#progBtn'); assert 'No scores yet' in v.inner_text('#stats')
     assert not errs, errs
     b.close()
+    # Real offline voice: a recorded voice says "yes" into a fake mic.
+    b = p.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=test/yes.wav'])
+    k = b.new_page(viewport={'width': 360, 'height': 640}); errs = []; k.on('pageerror', lambda e: errs.append(str(e)))
+    k.goto('http://127.0.0.1:8765/'); k.fill('#rounds', '1'); k.click('#optBtn'); k.select_option('#voice', '1'); k.fill('#flash', '0.2'); k.click('#options .back')
+    k.select_option('#type', 'up'); k.fill('#start', '2'); k.click('#go')
+    k.wait_for_selector('#answer', state='visible', timeout=120000); assert 'Right' in k.inner_text('#result'), k.inner_text('#result')
+    assert not errs, errs
 print('screen test passed')

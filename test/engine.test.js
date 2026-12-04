@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spokenNumber, fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from '../public/engine.js';
-import worker from '../src/worker.js';
+import worker, { PARTS } from '../src/worker.js';
+import { readFileSync } from 'node:fs';
 const val = (s, dp) => parse(s.replace(/^[+×÷−]/, ''), dp);
 
 test('all sizes 1x1 to 10x10, all signs, with and without decimals', () => {
@@ -70,4 +71,16 @@ test('spoken answers become numbers', () => {
   for (const [said, want] of [['216', '216'], ['2,160', '2160'], ['two hundred sixteen', '216'], ['twelve point five', '12.5'],
     ['one thousand two hundred thirty four', '1234'], ['three million and five', '3000005'], ['minus 4', '-4'], ['zero', '0'], ['hello', null]])
     assert.equal(spokenNumber(said), want, said);
+});
+test('voice model parts are joined into one file', async () => {
+  const env = { ASSETS: { fetch: async r => new Response('part' + PARTS.indexOf(new URL(r.url).pathname)) } };
+  const res = await worker.fetch(new Request('http://x/vosk/model.tar.gz'), env);
+  assert.equal(await res.text(), 'part0part1');
+  const missing = await worker.fetch(new Request('http://x/vosk/model.tar.gz'), { ASSETS: { fetch: async () => new Response('', { status: 404 }) } });
+  assert.equal(missing.status, 404);
+});
+test('every word the voice engine knows is understood as a number or yes/no', () => {
+  const words = readFileSync(new URL('../public/voice.js', import.meta.url), 'utf8').match(/WORDS = \[([^\]]+)\]/)[1].match(/'([a-z]+)'/g).map(w => w.slice(1, -1));
+  for (const w of words) if (!['and', 'point', 'minus', 'negative', 'yes', 'yeah', 'yep', 'no', 'nope'].includes(w)) assert.notEqual(spokenNumber(w), null, w);
+  assert.equal(spokenNumber('two hundred and sixteen'), '216');
 });

@@ -7,3 +7,4 @@
 - [ ] Distraction and rule modes (Anzan Sense)
 - [ ] Several languages (Abacus Simple Flash Anzan)
 - [ ] Voice answers are English (US) only (most anzan apps offer several languages)
+- [x] Offline voice with the mic open all session (built with Vosk)

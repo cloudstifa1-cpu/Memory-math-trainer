@@ -1,0 +1,2 @@
+Voice engine: @lichess-org/vosk-browser 0.0.3 (Apache-2.0), Vosk (Apache-2.0).
+Model: vosk-model-small-en-us-0.15 (Apache-2.0), alphacephei.com/vosk. Split into model.part0/1; the worker joins them.

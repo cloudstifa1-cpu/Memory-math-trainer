@@ -1,3 +1,4 @@
+import { voskSupported, voskLoad, voskStart, voskStop } from './voice.js';
 import { spokenNumber, fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from './engine.js';
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -34,7 +35,12 @@ function make() {
   const name = { add: 'Addition', sub: 'Subtraction', mul: 'Multiplication', div: 'Division' }[t];
   return { ...problem(t, a, b, d), section: `${name} ${a}x${b}${dec}` };
 }
-function startSession() {
+async function startSession() {
+  if (opts.voice && useVosk) { // first time downloads the voice model, then it is saved on the phone
+    $('err').textContent = 'Loading voice... The first time downloads about 40 MB.'; $('go').disabled = true;
+    try { await voskLoad(); } catch { useVosk = false; }
+    $('go').disabled = false;
+  }
   micStart();
   opts.rounds = Math.max(1, Math.floor(+$('rounds').value) || 10); $('rounds').value = opts.rounds; save('opts', opts);
   session = { done: 0, right: 0 }; $('err').textContent = ''; round(); }
@@ -71,10 +77,24 @@ function askAnswer() {
   show('answer');
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const voiceOn = () => !!(opts.voice && SR);
+let useVosk = voskSupported(), voskLive = false; // offline voice first, phone voice as backup
+const voiceOn = () => !!(opts.voice && (useVosk || SR));
 let rec, micOn = false; // micOn = voice session; it only listens while "?" shows
-function micStart() { if (!voiceOn()) return; micOn = true; if (cur?.phase === 'answer') recStart(); }
+function micStart() {
+  if (!voiceOn()) return; micOn = true;
+  if (useVosk) {
+    if (!voskLive) {
+      voskLive = true;
+      voskStart(t => heard([t], true), t => heard([t], false))
+        .then(() => { if (!micOn) { voskStop(); voskLive = false; } })
+        .catch(() => { voskLive = false; useVosk = false; if (micOn && cur?.phase === 'answer') recStart(); });
+    }
+    return;
+  }
+  if (cur?.phase === 'answer') recStart();
+}
 function recStart() {
+  if (useVosk || !SR) return;
   try { rec?.abort(); } catch {}
   const r = rec = new SR(); r.lang = 'en-US'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
   r.onresult = e => {
@@ -85,8 +105,8 @@ function recStart() {
   r.onend = () => { if (r === rec && micOn && cur?.phase === 'answer') recStart(); }; // phone cut it off: restart at once
   try { r.start(); } catch {}
 }
-function recQuiet() { const r = rec; rec = null; try { r?.abort(); } catch {} }
-function micStop() { micOn = false; recQuiet(); }
+function recQuiet() { if (useVosk) return; const r = rec; rec = null; try { r?.abort(); } catch {} }
+function micStop() { micOn = false; recQuiet(); if (voskLive) { voskStop(); voskLive = false; } }
 function heard(alts, final = true) { // only counts while waiting for an answer
   if (!cur || cur.phase !== 'answer') return;
   if (!final) { // early: only a right answer counts before the phone finishes
