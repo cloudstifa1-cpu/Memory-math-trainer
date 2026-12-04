@@ -28,8 +28,9 @@ with sync_playwright() as p:
     v.goto('http://127.0.0.1:8765/'); v.fill('#rounds', '2'); v.click('#optBtn'); v.select_option('#voice', '1'); v.fill('#flash', '0.2'); v.click('#options .back')
     v.select_option('#type', 'up'); v.fill('#start', '3'); v.click('#go')
     v.wait_for_selector('#num:text-is("?")', timeout=30000); assert v.evaluate('!!window.__mic')
+    v.evaluate("window.__mic.onresult({ results: [Object.assign([{ transcript: 'no' }], { isFinal: false })] })"); assert v.inner_text('#num') == '?'  # unfinished 'no' is ignored
     assert v.inner_text('body').strip() == '?'  # nothing but the math
-    v.evaluate("say('yes')"); v.wait_for_selector('#num:text-is("✓")')
+    v.evaluate("say('yes')"); v.wait_for_selector('#num:text-is("✓")'); assert v.evaluate('!window.__mic')  # not listening during flashes
     v.wait_for_selector('#num:text-is("?")', timeout=30000); v.evaluate("say('no')")
     v.wait_for_selector('#answer', state='visible'); assert 'Session: 1 of 2' in v.inner_text('#result')
     assert v.evaluate('!window.__mic') and v.is_visible('#voiceOff') and not v.is_visible('#keys button')

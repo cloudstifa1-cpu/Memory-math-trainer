@@ -67,22 +67,33 @@ function askAnswer() {
   $('landed').hidden = !isLadder; $('keys').hidden = isLadder; $('submit').hidden = isLadder; $('typed').hidden = isLadder;
   $('q').textContent = isLadder ? `Did you land on ${fmt(cur.answer, cur.dp)}?` : 'Your answer?';
   $('voiceNote').hidden = !(opts.voice && !SR); $('voiceOff').hidden = true;
-  if (voiceOn()) { show('stage'); draw('?'); micStart(); return; } // voice: numbers only, just say it
+  if (voiceOn()) { show('stage'); draw('?'); micStart(); recStart(); return; } // voice: numbers only, just say it
   show('answer');
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const voiceOn = () => !!(opts.voice && SR);
-let rec, micOn = false;
-function micStart() { if (!voiceOn() || micOn) return; micOn = true; recStart(); }
-function recStart() { // stays on all session; restarts itself if the phone stops it
-  rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 5;
-  rec.onresult = e => heard(Array.from(e.results[e.results.length - 1], a => a.transcript));
-  rec.onend = () => { if (micOn) setTimeout(() => { if (micOn) recStart(); }, 250); };
-  try { rec.start(); } catch {}
+let rec, micOn = false; // micOn = voice session; it only listens while "?" shows
+function micStart() { if (!voiceOn()) return; micOn = true; if (cur?.phase === 'answer') recStart(); }
+function recStart() {
+  try { rec?.abort(); } catch {}
+  const r = rec = new SR(); r.lang = 'en-US'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+  r.onresult = e => {
+    const res = e.results[e.results.length - 1], alts = Array.from(res, a => a.transcript);
+    heard(alts, res.isFinal !== false);
+  };
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micOn = false; };
+  r.onend = () => { if (r === rec && micOn && cur?.phase === 'answer') recStart(); }; // phone cut it off: restart at once
+  try { r.start(); } catch {}
 }
-function micStop() { micOn = false; try { rec?.abort(); } catch {} }
-function heard(alts) { // only counts while waiting for an answer
+function recQuiet() { const r = rec; rec = null; try { r?.abort(); } catch {} }
+function micStop() { micOn = false; recQuiet(); }
+function heard(alts, final = true) { // only counts while waiting for an answer
   if (!cur || cur.phase !== 'answer') return;
+  if (!final) { // early: only a right answer counts before the phone finishes
+    if (cur.steps) return;
+    for (const a of alts) { const n = spokenNumber(a); if (n !== null && parse(n, cur.dp) === cur.answer) return finish(true); }
+    return;
+  }
   if (cur.steps) {
     const t = ' ' + alts.join(' ').toLowerCase() + ' ';
     if (/\b(yes|yeah|yep|yup)\b/.test(t)) return finish(true);
@@ -109,6 +120,7 @@ $('no').onclick = () => finish(false);
 function finish(ok) {
   if (cur.phase !== 'answer') return;
   const wasVoice = voiceOn() && $('answer').hidden;
+  recQuiet(); // stop listening while numbers flash
   cur.phase = 'result';
   log.push({ section: cur.section, ok, time: cur.spent + Date.now() - cur.asked, flash: cur.flash, at: Date.now() });
   log = log.slice(-3000); save('log', log);
