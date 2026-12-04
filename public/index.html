@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f4ec"><title>Flash Math</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f7f4ec;color:#000;font:20px/1.4 sans-serif}
+main{max-width:520px;margin:auto;padding:14px}
+h1,h2{margin:8px 0}
+button,select,input,textarea{font:inherit;color:#000;background:#fff;border:2px solid #000;border-radius:10px;padding:12px;width:100%}
+button{font-weight:bold;margin:5px 0}button.on{background:#000;color:#fff}
+label{display:block;margin:10px 0;font-weight:bold}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#stage{position:fixed;inset:0;background:#f7f4ec;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;overflow:hidden}
+#num{font-weight:bold;white-space:nowrap}
+.over{position:fixed;inset:0;background:#f7f4ec;overflow:auto}
+#typed{font-size:30px;font-weight:bold;min-height:60px;border-bottom:3px solid #000;overflow-wrap:anywhere}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#keys button{font-size:28px;margin:0}
+table{width:100%;border-collapse:collapse;font-size:17px}td,th{border:1px solid #000;padding:6px;text-align:left}
+</style></head><body>
+<main id="home">
+  <h1>Flash Math</h1>
+  <label>Training type<select id="type">
+    <option value="add">Addition</option><option value="sub">Subtraction</option>
+    <option value="mul">Multiplication</option><option value="div">Division</option>
+    <option value="down">Ladder: count down to 0</option><option value="up">Ladder: count up to a number</option>
+    <option value="mulchain">Ladder: multiply up</option><option value="mix">Ladder: mix signs</option>
+  </select></label>
+  <div class="row" data-for="add sub mul div">
+    <label>1st number digits<select id="a"></select></label>
+    <label>2nd number digits<select id="b"></select></label>
+  </div>
+  <label data-for="down up mulchain mix"><span id="startLabel">Starting number</span><input id="start" inputmode="decimal" value="216"></label>
+  <label data-for="down up mulchain mix">Digits in each flashed number<select id="step"></select></label>
+  <label data-for="mulchain mix">How many flashes<select id="count"></select></label>
+  <div class="row" data-for="mix" id="signs">
+    <button data-s="add" class="on">+</button><button data-s="sub" class="on">−</button>
+    <button data-s="mul">×</button><button data-s="div">÷</button>
+  </div>
+  <button id="go" class="on">Start</button>
+  <p id="err" role="alert"></p>
+  <button id="optBtn">Options</button>
+  <button id="progBtn">Progress</button>
+  <button id="coachBtn">AI coach</button>
+  <button id="install" hidden>Install app</button>
+</main>
+<main id="options" hidden>
+  <h2>Options</h2>
+  <label>Flash time (seconds)<input id="flash" type="number" min="0.1" max="10" step="0.1"></label>
+  <label>Gap between ladder flashes (seconds)<input id="gap" type="number" min="0.1" max="5" step="0.1"></label>
+  <label>Rounds per session<input id="rounds" type="number" min="1" max="100"></label>
+  <label>Decimals<select id="decimals"><option value="">Off</option><option value="1">On</option></select></label>
+  <label>Auto speed<select id="auto"><option value="">Off</option><option value="1">On</option></select></label>
+  <button class="back on">Save and go back</button>
+</main>
+<main id="progress" hidden><h2>Progress</h2><div id="stats"></div><button class="back on">Main menu</button></main>
+<main id="coach" hidden>
+  <h2>AI coach</h2><p>Needs internet. It can see your progress scores.</p>
+  <textarea id="ask" rows="3" placeholder="Tap here and talk or type"></textarea>
+  <button id="send" class="on">Ask</button><p id="reply" style="white-space:pre-wrap"></p>
+  <button class="back">Main menu</button>
+</main>
+<div id="stage" hidden><div id="num"></div></div>
+<main id="answer" class="over" hidden>
+  <h2 id="q"></h2><div id="typed"></div><div id="keys"></div>
+  <div class="row" id="landed" hidden><button id="yes" class="on">Yes</button><button id="no">No, I had some left</button></div>
+  <button id="submit" class="on">Check answer</button>
+  <p id="result" style="font-weight:bold;overflow-wrap:anywhere"></p>
+  <button id="next" class="on" hidden>Next</button>
+  <button class="quit">Main menu</button>
+</main>
+<main id="menu" class="over" hidden>
+  <h2>Paused</h2><button id="resume" class="on">Resume</button><button id="restart">Restart session</button><button class="quit">Main menu</button>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>
