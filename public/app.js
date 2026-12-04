@@ -1,4 +1,4 @@
-import { problem, ladder, chain, parse, fmt, nextSpeed, summarize } from './engine.js';
+import { fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from './engine.js';
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -19,6 +19,8 @@ $('type').onchange = typeChanged; typeChanged();
 document.querySelectorAll('#signs button').forEach(b => b.onclick = () => b.classList.toggle('on'));
 
 let session, cur, timer, typed = '';
+const recent = [];
+$('rounds').value = opts.rounds;
 function make() {
   const t = $('type').value, d = !!opts.decimals, a = +$('a').value, b = +$('b').value;
   const step = +$('step').value, start = $('start').value, count = +$('count').value;
@@ -32,10 +34,12 @@ function make() {
   const name = { add: 'Addition', sub: 'Subtraction', mul: 'Multiplication', div: 'Division' }[t];
   return { ...problem(t, a, b, d), section: `${name} ${a}x${b}${dec}` };
 }
-function startSession() { session = { done: 0, right: 0 }; $('err').textContent = ''; round(); }
+function startSession() {
+  opts.rounds = Math.max(1, Math.floor(+$('rounds').value) || 10); $('rounds').value = opts.rounds; save('opts', opts);
+  session = { done: 0, right: 0 }; $('err').textContent = ''; round(); }
 function round() {
   clearTimeout(timer);
-  try { cur = make(); } catch (e) { $('err').textContent = e.message; show('home'); return; }
+  try { cur = fresh(make, recent); } catch (e) { $('err').textContent = e.message; show('home'); return; }
   cur.i = 0; cur.flash = opts.flash * 1000; cur.spent = 0; cur.phase = 'flash';
   play();
 }
@@ -102,7 +106,6 @@ $('restart').onclick = startSession;
 document.querySelectorAll('.quit,.back').forEach(b => b.onclick = () => {
   if (!$('options').hidden) {
     for (const k of ['flash', 'gap']) opts[k] = Math.min(10, Math.max(0.1, +$(k).value || opts[k]));
-    opts.rounds = Math.min(100, Math.max(1, Math.round(+$('rounds').value) || 10));
     opts.decimals = $('decimals').value; opts.auto = $('auto').value; save('opts', opts);
   }
   clearTimeout(timer); show('home');

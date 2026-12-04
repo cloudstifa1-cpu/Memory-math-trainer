@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { problem, ladder, chain, parse, fmt, nextSpeed, summarize } from '../public/engine.js';
+import { fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from '../public/engine.js';
 import worker from '../src/worker.js';
 const val = (s, dp) => parse(s.replace(/^[+×÷−]/, ''), dp);
 
@@ -55,4 +55,14 @@ test('AI coach replies and fails safely', async () => {
   const req = () => new Request('http://x/api/coach', { method: 'POST', body: '{"question":"hi"}' });
   assert.equal((await (await worker.fetch(req(), { AI: { run: async () => ({ response: 'ok' }) } })).json()).reply, 'ok');
   assert.equal((await worker.fetch(req(), { AI: { run: async () => { throw 1; } } })).status, 503);
+});
+test('numbers are spread evenly and do not repeat back to back', () => {
+  const seen = Array(10).fill(0);
+  for (let i = 0; i < 9000; i++) seen[+problem('add', 1, 1, false).flashes[0][0]]++;
+  for (const n of seen.slice(1)) assert.ok(n > 800 && n < 1200, String(seen));
+  const recent = [], got = [];
+  for (let i = 0; i < 500; i++) got.push(fresh(() => problem('mul', 1, 1, false), recent).flashes[0]);
+  got.forEach((q, i) => assert.ok(!got.slice(Math.max(0, i - 8), i).includes(q)));
+  const steps = ladder('down', '300', 1, false).steps.slice(0, -1);
+  steps.forEach((s, i) => assert.notEqual(s, steps[i - 1]));
 });
