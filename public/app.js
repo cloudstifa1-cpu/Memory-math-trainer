@@ -1,8 +1,8 @@
-import { fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from './engine.js';
+import { spokenNumber, fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from './engine.js';
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const opts = { flash: 1, gap: 0.2, rounds: 10, decimals: '', auto: '', ...load('opts', {}) };
+const opts = { flash: 1, gap: 0.2, rounds: 10, decimals: '', auto: '', voice: '', ...load('opts', {}) };
 let log = load('log', []);
 
 for (const [id, from, to, def] of [['a', 1, 10, 1], ['b', 1, 10, 1], ['step', 1, 10, 1], ['count', 2, 30, 5]])
@@ -35,6 +35,7 @@ function make() {
   return { ...problem(t, a, b, d), section: `${name} ${a}x${b}${dec}` };
 }
 function startSession() {
+  micStart();
   opts.rounds = Math.max(1, Math.floor(+$('rounds').value) || 10); $('rounds').value = opts.rounds; save('opts', opts);
   session = { done: 0, right: 0 }; $('err').textContent = ''; round(); }
 function round() {
@@ -65,7 +66,33 @@ function askAnswer() {
   const isLadder = !!cur.steps; // ladders: you say whether you landed on the end number
   $('landed').hidden = !isLadder; $('keys').hidden = isLadder; $('submit').hidden = isLadder; $('typed').hidden = isLadder;
   $('q').textContent = isLadder ? `Did you land on ${fmt(cur.answer, cur.dp)}?` : 'Your answer?';
+  $('voiceNote').hidden = !(opts.voice && !SR); $('voiceOff').hidden = true;
+  if (voiceOn()) { show('stage'); draw('?'); micStart(); return; } // voice: numbers only, just say it
   show('answer');
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const voiceOn = () => !!(opts.voice && SR);
+let rec, micOn = false;
+function micStart() { if (!voiceOn() || micOn) return; micOn = true; recStart(); }
+function recStart() { // stays on all session; restarts itself if the phone stops it
+  rec = new SR(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 5;
+  rec.onresult = e => heard(Array.from(e.results[e.results.length - 1], a => a.transcript));
+  rec.onend = () => { if (micOn) setTimeout(() => { if (micOn) recStart(); }, 250); };
+  try { rec.start(); } catch {}
+}
+function micStop() { micOn = false; try { rec?.abort(); } catch {} }
+function heard(alts) { // only counts while waiting for an answer
+  if (!cur || cur.phase !== 'answer') return;
+  if (cur.steps) {
+    const t = ' ' + alts.join(' ').toLowerCase() + ' ';
+    if (/\b(yes|yeah|yep|yup)\b/.test(t)) return finish(true);
+    if (/\b(no|nope)\b/.test(t)) return finish(false);
+    return;
+  }
+  for (const a of alts) {
+    const n = spokenNumber(a), v = n === null ? null : parse(n, cur.dp);
+    if (v !== null) return finish(v === cur.answer);
+  }
 }
 '789456123.0⌫'.match(/./gu).forEach(k => {
   const b = document.createElement('button'); b.textContent = k;
@@ -81,6 +108,7 @@ $('yes').onclick = () => finish(true);
 $('no').onclick = () => finish(false);
 function finish(ok) {
   if (cur.phase !== 'answer') return;
+  const wasVoice = voiceOn() && $('answer').hidden;
   cur.phase = 'result';
   log.push({ section: cur.section, ok, time: cur.spent + Date.now() - cur.asked, flash: cur.flash, at: Date.now() });
   log = log.slice(-3000); save('log', log);
@@ -93,24 +121,27 @@ function finish(ok) {
     if (opts.auto) { opts.flash = nextSpeed(opts.flash * 1000, session.right, session.done) / 1000; save('opts', opts); msg += `\nNext flash time: ${opts.flash}s`; }
   }
   $('result').style.whiteSpace = 'pre-wrap'; $('result').textContent = msg;
-  $('submit').hidden = true; $('keys').hidden = true; $('landed').hidden = true; $('next').hidden = false;
+  $('submit').hidden = true; $('keys').hidden = true; $('landed').hidden = true;
+  if (wasVoice && !end) { draw(ok ? '✓' : '✗ ' + fmt(cur.answer, cur.dp)); timer = setTimeout(round, ok ? 800 : 2000); return; }
+  if (wasVoice) { micStop(); $('typed').hidden = true; $('voiceOff').hidden = false; show('answer'); } $('next').hidden = false;
   $('next').textContent = end ? 'New session' : 'Next';
 };
+$('voiceOff').onclick = () => { opts.voice = ''; save('opts', opts); $('voiceOff').hidden = true; };
 $('next').onclick = () => session.done >= opts.rounds ? startSession() : round();
 $('go').onclick = startSession;
-$('stage').onclick = () => { clearTimeout(timer); show('menu'); };
+$('stage').onclick = () => { clearTimeout(timer); micStop(); show('menu'); };
 $('resume').onclick = () => { // resuming replays this round from the top
-  cur.i = 0; play();
+  cur.i = 0; micStart(); play();
 };
 $('restart').onclick = startSession;
 document.querySelectorAll('.quit,.back').forEach(b => b.onclick = () => {
   if (!$('options').hidden) {
     for (const k of ['flash', 'gap']) opts[k] = Math.min(10, Math.max(0.1, +$(k).value || opts[k]));
-    opts.decimals = $('decimals').value; opts.auto = $('auto').value; save('opts', opts);
+    opts.decimals = $('decimals').value; opts.auto = $('auto').value; opts.voice = $('voice').value; save('opts', opts);
   }
-  clearTimeout(timer); show('home');
+  clearTimeout(timer); micStop(); show('home');
 });
-$('optBtn').onclick = () => { for (const k in opts) if ($(k)) $(k).value = opts[k]; show('options'); };
+$('optBtn').onclick = () => { for (const k in opts) if ($(k) && k !== 'rounds') $(k).value = opts[k]; show('options'); };
 $('progBtn').onclick = () => {
   const rows = summarize(log);
   $('stats').innerHTML = rows.length ? '<table><tr><th>Section<th>Tries<th>Right<th>Avg time<th>Total<th>Best flash</tr>' +
@@ -118,6 +149,11 @@ $('progBtn').onclick = () => {
     : '<p>No scores yet.</p>';
   show('progress');
 };
+$('reset').onclick = () => { // two taps so it can't happen by accident
+  if ($('reset').dataset.sure) { log = []; save('log', log); $('reset').textContent = 'Progress erased'; delete $('reset').dataset.sure; return; }
+  $('reset').dataset.sure = 1; $('reset').textContent = 'Tap again to erase all progress';
+};
+$('optBtn').addEventListener('click', () => { $('reset').textContent = 'Reset progress'; delete $('reset').dataset.sure; });
 $('coachBtn').onclick = () => show('coach');
 $('send').onclick = async () => {
   const question = $('ask').value.trim(); if (!question) return;

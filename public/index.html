@@ -52,7 +52,9 @@ table{width:100%;border-collapse:collapse;font-size:17px}td,th{border:1px solid 
   <label>Gap between ladder flashes (seconds)<input id="gap" type="number" min="0.1" max="5" step="0.1"></label>
   <label>Decimals<select id="decimals"><option value="">Off</option><option value="1">On</option></select></label>
   <label>Auto speed<select id="auto"><option value="">Off</option><option value="1">On</option></select></label>
+  <label>Voice answers<select id="voice"><option value="">Off</option><option value="1">On</option></select></label>
   <button class="back on">Save and go back</button>
+  <button id="reset">Reset progress</button>
 </main>
 <main id="progress" hidden><h2>Progress</h2><div id="stats"></div><button class="back on">Main menu</button></main>
 <main id="coach" hidden>
@@ -63,11 +65,13 @@ table{width:100%;border-collapse:collapse;font-size:17px}td,th{border:1px solid 
 </main>
 <div id="stage" hidden><div id="num"></div></div>
 <main id="answer" class="over" hidden>
-  <h2 id="q"></h2><div id="typed"></div><div id="keys"></div>
+  <h2 id="q"></h2><div id="typed"></div>
+  <p id="voiceNote" hidden>Voice answers do not work in this browser. Use the keypad.</p><div id="keys"></div>
   <div class="row" id="landed" hidden><button id="yes" class="on">Yes</button><button id="no">No, I had some left</button></div>
   <button id="submit" class="on">Check answer</button>
   <p id="result" style="font-weight:bold;overflow-wrap:anywhere"></p>
   <button id="next" class="on" hidden>Next</button>
+  <button id="voiceOff" hidden>Turn voice answers off</button>
   <button class="quit">Main menu</button>
 </main>
 <main id="menu" class="over" hidden>

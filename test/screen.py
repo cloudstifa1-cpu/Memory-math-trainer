@@ -23,6 +23,19 @@ with sync_playwright() as p:
         g.click('.quit >> visible=true')
     g.select_option('#type', 'mul'); g.select_option('#a', '10'); g.select_option('#b', '10'); g.click('#go')
     g.wait_for_selector('#num:not(:empty)', timeout=5000)
+    v = b.new_page(viewport={'width': 360, 'height': 640}); v.on('pageerror', lambda e: errs.append(str(e)))
+    v.add_init_script("window.__said=0; window.webkitSpeechRecognition = class { start() { window.__mic = this; } abort() { window.__mic = null; } }; window.SpeechRecognition = window.webkitSpeechRecognition; window.say = t => window.__mic && window.__mic.onresult({ results: [[{ transcript: t }]] })")
+    v.goto('http://127.0.0.1:8765/'); v.fill('#rounds', '2'); v.click('#optBtn'); v.select_option('#voice', '1'); v.fill('#flash', '0.2'); v.click('#options .back')
+    v.select_option('#type', 'up'); v.fill('#start', '3'); v.click('#go')
+    v.wait_for_selector('#num:text-is("?")', timeout=30000); assert v.evaluate('!!window.__mic')
+    assert v.inner_text('body').strip() == '?'  # nothing but the math
+    v.evaluate("say('yes')"); v.wait_for_selector('#num:text-is("✓")')
+    v.wait_for_selector('#num:text-is("?")', timeout=30000); v.evaluate("say('no')")
+    v.wait_for_selector('#answer', state='visible'); assert 'Session: 1 of 2' in v.inner_text('#result')
+    assert v.evaluate('!window.__mic') and v.is_visible('#voiceOff') and not v.is_visible('#keys button')
+    v.click('#voiceOff'); assert v.evaluate("JSON.parse(localStorage.opts).voice") == ''
+    v.click('.quit >> visible=true'); v.click('#optBtn'); v.click('#reset'); assert v.evaluate('JSON.parse(localStorage.log).length') == 2
+    v.click('#reset'); v.click('#options .back'); v.click('#progBtn'); assert 'No scores yet' in v.inner_text('#stats')
     assert not errs, errs
     b.close()
 print('screen test passed')

@@ -133,3 +133,29 @@ export function summarize(log) { // per section accuracy and time
     bestFlash: s.bestFlash === null ? null : s.bestFlash / 1000,
   }));
 }
+
+// Turn what the phone heard into a number string: "216", "two hundred sixteen", "twelve point five".
+const ONES = { zero: 0, oh: 0, one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, ate: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const BIG = { thousand: 3, million: 6, billion: 9, trillion: 12 };
+export function spokenNumber(text) {
+  const t = String(text).toLowerCase().replace(/−/g, '-');
+  if (/\d/.test(t)) {
+    const neg = /^\s*(-|minus|negative)/.test(t);
+    const s = t.replace(/[^\d.]/g, '');
+    return /^\d*\.?\d+$|^\d+\.?$/.test(s) ? (neg ? '-' : '') + s.replace(/\.$/, '') : null;
+  }
+  let total = 0n, cur = 0n, any = false, neg = false, dec = null;
+  for (const w of t.split(/[\s-]+/)) {
+    if (w === 'minus' || w === 'negative') { neg = true; continue; }
+    if (w === 'point') { dec = ''; continue; }
+    if (dec !== null) { if (w in ONES && ONES[w] < 10) dec += ONES[w]; continue; }
+    if (w in ONES) { cur += BigInt(ONES[w]); any = true; }
+    else if (w in TENS) { cur += BigInt(TENS[w]); any = true; }
+    else if (w === 'hundred') { cur = (cur || 1n) * 100n; any = true; }
+    else if (w in BIG) { total += (cur || 1n) * 10n ** BigInt(BIG[w]); cur = 0n; any = true; }
+  }
+  if (!any && !dec) return null;
+  return (neg ? '-' : '') + (total + cur) + (dec ? '.' + dec : '');
+}

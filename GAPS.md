@@ -6,3 +6,4 @@
 - [ ] Soroban abacus training (Anzan Flash Soroban Math)
 - [ ] Distraction and rule modes (Anzan Sense)
 - [ ] Several languages (Abacus Simple Flash Anzan)
+- [ ] Voice answers are English (US) only (most anzan apps offer several languages)

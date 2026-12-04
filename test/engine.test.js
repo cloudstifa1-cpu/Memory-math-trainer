@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from '../public/engine.js';
+import { spokenNumber, fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from '../public/engine.js';
 import worker from '../src/worker.js';
 const val = (s, dp) => parse(s.replace(/^[+×÷−]/, ''), dp);
 
@@ -65,4 +65,9 @@ test('numbers are spread evenly and do not repeat back to back', () => {
   got.forEach((q, i) => assert.ok(!got.slice(Math.max(0, i - 8), i).includes(q)));
   const steps = ladder('down', '300', 1, false).steps.slice(0, -1);
   steps.forEach((s, i) => assert.notEqual(s, steps[i - 1]));
+});
+test('spoken answers become numbers', () => {
+  for (const [said, want] of [['216', '216'], ['2,160', '2160'], ['two hundred sixteen', '216'], ['twelve point five', '12.5'],
+    ['one thousand two hundred thirty four', '1234'], ['three million and five', '3000005'], ['minus 4', '-4'], ['zero', '0'], ['hello', null]])
+    assert.equal(spokenNumber(said), want, said);
 });
