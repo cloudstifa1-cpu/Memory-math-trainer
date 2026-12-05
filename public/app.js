@@ -1,4 +1,4 @@
-import { voskSupported, voskLoad, voskStart, voskStop } from './voice.js';
+import { voskSupported, voskLoad, voskStart, voskStop, voskReset } from './voice.js';
 import { spokenNumber, fresh, problem, ladder, chain, parse, fmt, nextSpeed, summarize } from './engine.js';
 const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -73,7 +73,7 @@ function askAnswer() {
   $('landed').hidden = !isLadder; $('keys').hidden = isLadder; $('submit').hidden = isLadder; $('typed').hidden = isLadder;
   $('q').textContent = isLadder ? `Did you land on ${fmt(cur.answer, cur.dp)}?` : 'Your answer?';
   $('voiceNote').hidden = !(opts.voice && !SR); $('voiceOff').hidden = true;
-  if (voiceOn()) { show('stage'); draw('?'); micStart(); recStart(); return; } // voice: numbers only, just say it
+  if (voiceOn()) { show('stage'); draw('?'); micStart(); recStart(); if (useVosk) voskReset(); return; } // voice: numbers only, just say it
   show('answer');
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -141,6 +141,7 @@ function finish(ok) {
   if (cur.phase !== 'answer') return;
   const wasVoice = voiceOn() && $('answer').hidden;
   recQuiet(); // stop listening while numbers flash
+  if (useVosk) voskReset(); // drop the rest of this answer
   cur.phase = 'result';
   log.push({ section: cur.section, ok, time: cur.spent + Date.now() - cur.asked, flash: cur.flash, at: Date.now() });
   log = log.slice(-3000); save('log', log);
@@ -150,6 +151,7 @@ function finish(ok) {
   const end = session.done >= opts.rounds;
   if (end) {
     msg += `\nSession: ${session.right} of ${session.done}`;
+    if (wasVoice) msg += `\nVoice: ${useVosk ? 'offline' : 'phone'}`;
     if (opts.auto) { opts.flash = nextSpeed(opts.flash * 1000, session.right, session.done) / 1000; save('opts', opts); msg += `\nNext flash time: ${opts.flash}s`; }
   }
   $('result').style.whiteSpace = 'pre-wrap'; $('result').textContent = msg;

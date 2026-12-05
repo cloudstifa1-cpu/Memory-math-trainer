@@ -48,8 +48,8 @@ with sync_playwright() as p:
     # Real offline voice: a recorded voice says "yes" into a fake mic.
     b = p.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=test/yes.wav'])
     k = b.new_page(viewport={'width': 360, 'height': 640}); errs = []; k.on('pageerror', lambda e: errs.append(str(e)))
-    k.goto('http://127.0.0.1:8765/'); k.fill('#rounds', '1'); k.click('#optBtn'); k.select_option('#voice', '1'); k.fill('#flash', '0.2'); k.click('#options .back')
+    k.goto('http://127.0.0.1:8765/'); k.fill('#rounds', '3'); k.click('#optBtn'); k.select_option('#voice', '1'); k.fill('#flash', '0.2'); k.click('#options .back')
     k.select_option('#type', 'up'); k.fill('#start', '2'); k.click('#go')
-    k.wait_for_selector('#answer', state='visible', timeout=120000); assert 'Right' in k.inner_text('#result'), k.inner_text('#result')
+    k.wait_for_selector('#answer', state='visible', timeout=120000); assert 'Session: 3 of 3' in k.inner_text('#result') and 'Voice: offline' in k.inner_text('#result'), k.inner_text('#result')  # every answer heard, not just the first
     assert not errs, errs
 print('screen test passed')
